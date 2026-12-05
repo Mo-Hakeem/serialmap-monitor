@@ -1,6 +1,7 @@
 import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as net from 'net';
+import * as os from 'os';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 
@@ -91,9 +92,7 @@ export class MockSerialBackend extends EventEmitter implements SerialBackend {
   }
 }
 
-const WIN32_WORKER_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-Add-Type -ReferencedAssemblies System.dll, System.Web.Extensions.dll -TypeDefinition @'
+const WORKER_CS = `
 using System;
 using System.IO.Ports;
 using System.Threading;
@@ -171,7 +170,29 @@ public class SerialWorker {
     sp.Dispose();
   }
 }
+`;
+
+const WIN32_WORKER_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+$dll = $env:SM_DLL
+if ($dll -and (Test-Path $dll)) {
+  try {
+    Add-Type -Path $dll
+  } catch {
+    Remove-Item -Force $dll -ErrorAction SilentlyContinue
+  }
+}
+if (-not ('SerialWorker' -as [type])) {
+  $cs = @'
+${WORKER_CS}
 '@
+  if ($dll) {
+    Add-Type -ReferencedAssemblies System.dll, System.Web.Extensions.dll -TypeDefinition $cs -OutputAssembly $dll
+    Add-Type -Path $dll
+  } else {
+    Add-Type -ReferencedAssemblies System.dll, System.Web.Extensions.dll -TypeDefinition $cs
+  }
+}
 [SerialWorker]::Run($env:SM_PORT, [int]$env:SM_BAUD, $env:SM_PARITY, [int]$env:SM_DATABITS, $env:SM_STOPBITS, $env:SM_HANDSHAKE, ($env:SM_DTR -eq 'true'), ($env:SM_RTS -eq 'true'))
 `;
 
@@ -250,10 +271,12 @@ export class Win32SerialBackend extends EventEmitter implements SerialBackend {
     const stopMap = { '1': 'One', '1.5': 'OnePointFive', '2': 'Two' } as const;
     const flowMap = { none: 'None', rtscts: 'RequestToSend', xonxoff: 'XOnXOff' } as const;
 
+    const dllPath = path.join(os.tmpdir(), 'serialmap_worker_v1.dll');
     const encoded = Buffer.from(WIN32_WORKER_SCRIPT, 'utf16le').toString('base64');
     const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded];
     const env = {
       ...process.env,
+      SM_DLL: dllPath,
       SM_PORT: opts.path,
       SM_BAUD: String(opts.baudRate),
       SM_DATABITS: String(opts.dataBits),

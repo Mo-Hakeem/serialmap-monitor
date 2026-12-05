@@ -119,7 +119,10 @@ class MonitorSession {
       this.lastLogTs = ts;
       return `[+${String(d).padStart(4, ' ')}ms] `;
     }
-    return `[${new Date(ts).toISOString().slice(11, 23)}] `;
+    const d = new Date(ts);
+    const pad = (n: number, w = 2) => String(n).padStart(w, '0');
+    const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+    return `[${dateStr}] `;
   }
 
   private emitInfo(text: string) {
@@ -139,7 +142,7 @@ class MonitorSession {
     const hasTelem = telemetry && Object.keys(telemetry).length > 0;
     if (this.logStream && !this.logStream.destroyed) {
       const prefix = this.formatLogTs(pkt.timestamp);
-      const dirTag = dir === 'tx' ? '[TX] ' : '';
+      const dirTag = dir === 'tx' ? '[TX >] ' : '[RX <] ';
       const lineOut = this.getSettings().showCtrl ? ctrlText : plainText;
       this.logStream.write(`${prefix}${dirTag}${lineOut}\n`);
     }
@@ -154,15 +157,34 @@ class MonitorSession {
     if (this.reconnectTimer) { clearInterval(this.reconnectTimer); this.reconnectTimer = undefined; }
   }
 
-  private async listAllPorts(): Promise<PortInfo[]> {
-    const real = await this.realBackend.listPorts();
-    const showSim = vscode.workspace.getConfiguration('serialmap').get<boolean>('showSimulatedPort', false);
-    const sim = showSim ? await this.simBackend.listPorts() : [];
-    const tcp = this.context.workspaceState.get<string[]>(TCP_PORTS_KEY, []).map((p) => ({
-      path: p,
-      friendlyName: 'TCP Socket UART Bridge',
-    }));
-    return [...real, ...tcp, ...sim];
+  private static cachedRealPorts: PortInfo[] = [];
+  private static inFlightPortScan: Promise<PortInfo[]> | undefined;
+
+  private async listAllPorts(allowCachedImmediate = false): Promise<PortInfo[]> {
+    const buildList = (real: PortInfo[]): PortInfo[] => {
+      const showSim = vscode.workspace.getConfiguration('serialmap').get<boolean>('showSimulatedPort', false);
+      const sim: PortInfo[] = showSim ? [{ path: 'SIM:Loopback', friendlyName: 'Simulated Loopback + Telemetry (Offline Demo)', isSim: true }] : [];
+      const tcp = this.context.workspaceState.get<string[]>(TCP_PORTS_KEY, []).map((p) => ({
+        path: p,
+        friendlyName: 'TCP Socket UART Bridge',
+      }));
+      return [...real, ...tcp, ...sim];
+    };
+    if (allowCachedImmediate && MonitorSession.cachedRealPorts.length > 0) {
+      return buildList(MonitorSession.cachedRealPorts);
+    }
+    if (!MonitorSession.inFlightPortScan) {
+      MonitorSession.inFlightPortScan = this.realBackend.listPorts().then((res) => {
+        if (res.length > 0 || MonitorSession.cachedRealPorts.length === 0) {
+          MonitorSession.cachedRealPorts = res;
+        }
+        return MonitorSession.cachedRealPorts;
+      }).finally(() => {
+        MonitorSession.inFlightPortScan = undefined;
+      });
+    }
+    const real = await MonitorSession.inFlightPortScan;
+    return buildList(real);
   }
 
   private async connectWithOpts(opts: SerialOpenOptions & { framing?: FramingMode }, fromReconnect = false) {
@@ -250,7 +272,25 @@ class MonitorSession {
 
   async handleMessage(msg: any) {
     if (msg.type === 'ready' || msg.type === 'listPorts') {
-      const ports = await this.listAllPorts();
+      if (msg.type === 'ready' && MonitorSession.cachedRealPorts.length > 0) {
+        const fastPorts = await this.listAllPorts(true);
+        this.lastPortsSig = fastPorts.map((p) => p.path).join('|');
+        this.post({ type: 'ports', ports: fastPorts });
+        this.post({ type: 'settings', settings: this.getSettings() });
+        this.post({ type: 'state', connected: this.activeBackend.isOpen() });
+        this.post({ type: 'logState', logging: !!this.logStream, path: this.logFilePath });
+        this.post({ type: 'macros', macros: this.getMacros() });
+        // Background refresh in case a port changed
+        void this.listAllPorts(false).then((fresh) => {
+          const sig = fresh.map((p) => p.path).join('|');
+          if (sig !== this.lastPortsSig) {
+            this.lastPortsSig = sig;
+            this.post({ type: 'ports', ports: fresh });
+          }
+        });
+        return;
+      }
+      const ports = await this.listAllPorts(false);
       this.out.info(`[${this.id}] listPorts: found ${ports.length} port(s) [${ports.map((p) => p.path).join(', ')}]`);
       this.lastPortsSig = ports.map((p) => p.path).join('|');
       this.post({ type: 'ports', ports });
@@ -316,7 +356,7 @@ class MonitorSession {
       }
       if (!buf.length) return;
       await this.activeBackend.write(buf);
-      if (this.getSettings().echoTx === true) {
+      if (this.getSettings().echoTx !== false) {
         this.emitPacket({ data: buf, timestamp: Date.now() }, 'tx');
       }
     } else if (msg.type === 'toggleLogFile') {

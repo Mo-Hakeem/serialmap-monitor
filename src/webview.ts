@@ -51,12 +51,16 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   .main { flex: 1; display: flex; min-height: 0; overflow: hidden; }
   .console-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .console { flex: 1; overflow-y: auto; padding: 6px 8px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-break: break-all; }
-  .line { display: flex; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
-  .line.tx { background: rgba(0, 127, 212, 0.08); }
+  .line { display: flex; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.03); align-items: baseline; }
+  .line.tx { background: rgba(59, 142, 234, 0.08); }
+  .line.rx { background: rgba(35, 209, 139, 0.03); }
   .line.matched { background: rgba(204, 167, 0, 0.16); border-left: 2px solid var(--warn); padding-left: 4px; }
   mark.hit { background: rgba(255, 213, 0, 0.35); color: #fff; border-radius: 2px; padding: 0 1px; }
-  .ts { color: #888; font-size: 10px; flex-shrink: 0; user-select: none; }
-  .badge { font-size: 10px; padding: 0 4px; border-radius: 2px; flex-shrink: 0; height: 16px; line-height: 16px; }
+  .ctrl-tag { display: inline-block; background: rgba(197, 134, 192, 0.22); color: #e5a9e0; border: 1px solid rgba(197, 134, 192, 0.4); border-radius: 3px; padding: 0 3px; margin: 0 1px; font-size: 10px; font-weight: 600; }
+  .ts { color: #6b9bd2; font-size: 10px; flex-shrink: 0; user-select: none; }
+  .badge { font-size: 10px; padding: 0 4px; border-radius: 2px; flex-shrink: 0; height: 16px; line-height: 16px; font-weight: 600; }
+  .badge.tx { background: rgba(59, 142, 234, 0.22); color: #6cb6ff; }
+  .badge.rx { background: rgba(35, 209, 139, 0.18); color: #4ec9b0; }
   .badge.ok { background: rgba(35,209,139,0.2); color: var(--ok); }
   .badge.bad { background: rgba(241,76,76,0.2); color: var(--err); }
   .plotter-pane { width: 42%; min-width: 260px; border-left: 1px solid var(--border); display: none; flex-direction: column; background: #181818; }
@@ -224,7 +228,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         <div class="row-wrap" style="margin-top:10px">
           <label class="chk"><input id="showCtrlChk" type="checkbox"> Show Ctrl (&lt;TAB&gt;, &lt;CR&gt;, &lt;LF&gt;)</label>
           <label class="chk"><input id="catchChk" type="checkbox"> Filter &amp; Catch Bar</label>
-          <label class="chk"><input id="echoTxChk" type="checkbox"> Echo TX</label>
+          <label class="chk"><input id="echoTxChk" type="checkbox" checked> Echo TX</label>
           <label class="chk"><input id="clearOnConnChk" type="checkbox"> Clear on Connect</label>
           <label class="chk"><input id="autoReconnectChk" type="checkbox"> Auto-Reconnect</label>
           <label class="chk"><input id="showMacrosChk" type="checkbox"> Show Macros Bar</label>
@@ -264,7 +268,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   const txInput = el('txInput'), txMode = el('txMode'), lineEnding = el('lineEnding'), macrosBar = el('macrosBar');
 
   let connected = false, paused = false, plotPaused = false, dtr = true, rts = true;
-  let autoReconnect = false, clearOnConnect = false, echoTx = false, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false, tsEnabled = true;
+  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false, tsEnabled = true;
   let savedPort = '', catchHits = 0;
   let lastTs = 0, entries = [], txHistory = [], histIdx = -1, macros = [], repeatTimers = {};
   const series = new Map();
@@ -400,7 +404,8 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       return '+' + String(d).padStart(4, ' ') + 'ms';
     }
     const d = new Date(ts);
-    return d.toISOString().slice(11, 23);
+    const pad = (n, w) => String(n).padStart(w || 2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3);
   }
 
   function buildCatchRegex() {
@@ -426,7 +431,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     if (catchRe) catchRe.lastIndex = 0;
 
     const row = document.createElement('div');
-    row.className = 'line' + (e.dir === 'tx' ? ' tx' : '') + (isHit ? ' matched' : '');
+    row.className = 'line ' + (e.dir === 'tx' ? 'tx' : 'rx') + (isHit ? ' matched' : '');
     const tsStr = formatTs(e.ts);
     if (tsStr) {
       const tsEl = document.createElement('span');
@@ -434,12 +439,10 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       tsEl.textContent = '[' + tsStr + ']';
       row.appendChild(tsEl);
     }
-    if (e.dir === 'tx') {
-      const tb = document.createElement('span');
-      tb.className = 'badge ok';
-      tb.textContent = 'TX';
-      row.appendChild(tb);
-    }
+    const dirBadge = document.createElement('span');
+    dirBadge.className = 'badge ' + (e.dir === 'tx' ? 'tx' : 'rx');
+    dirBadge.textContent = e.dir === 'tx' ? 'TX >' : 'RX <';
+    row.appendChild(dirBadge);
     if (e.crcOk !== undefined) {
       const b = document.createElement('span');
       b.className = 'badge ' + (e.crcOk ? 'ok' : 'bad');
@@ -447,6 +450,19 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       row.appendChild(b);
     }
     const body = document.createElement('span');
+    const appendCtrlColored = (parent, str) => {
+      const ctrlRe = /<(?:NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|TAB|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|DEL)>/g;
+      let last = 0, cm;
+      while ((cm = ctrlRe.exec(str))) {
+        if (cm.index > last) parent.appendChild(document.createTextNode(str.slice(last, cm.index)));
+        const tag = document.createElement('span');
+        tag.className = 'ctrl-tag';
+        tag.textContent = cm[0];
+        parent.appendChild(tag);
+        last = ctrlRe.lastIndex;
+      }
+      if (last < str.length) parent.appendChild(document.createTextNode(str.slice(last)));
+    };
     if (isHit && catchRe) {
       let last = 0, m;
       while ((m = catchRe.exec(bodyText))) {
@@ -459,6 +475,8 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         if (!m[0]) break;
       }
       if (last < bodyText.length) body.appendChild(document.createTextNode(bodyText.slice(last)));
+    } else if (showCtrl && mode === 'text') {
+      appendCtrlColored(body, bodyText);
     } else if (mode === 'text' && !showCtrl && e.runs && e.runs.length) {
       for (const r of e.runs) {
         const sp = document.createElement('span');
@@ -631,7 +649,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       if (s.lineEnding) lineEnding.value = s.lineEnding;
       autoReconnect = !!s.autoReconnect; autoReconnectChk.checked = autoReconnect;
       clearOnConnect = !!s.clearOnConnect; clearOnConnChk.checked = clearOnConnect;
-      echoTx = s.echoTx === true; echoTxChk.checked = echoTx;
+      echoTx = s.echoTx !== false; echoTxChk.checked = echoTx;
       showCtrl = !!s.showCtrl; showCtrlChk.checked = showCtrl;
       catchEnabled = !!s.catchEnabled; catchChk.checked = catchEnabled;
       unescapeTx = s.unescapeTx !== false; unescapeTxBtn.classList.toggle('active', unescapeTx);

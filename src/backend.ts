@@ -92,74 +92,87 @@ export class MockSerialBackend extends EventEmitter implements SerialBackend {
 }
 
 const WIN32_WORKER_SCRIPT = `
-param(
-  [string]$PortName,
-  [int]$BaudRate,
-  [int]$DataBits,
-  [string]$Parity,
-  [string]$StopBits,
-  [string]$Handshake,
-  [bool]$Dtr,
-  [bool]$Rts
-)
 $ErrorActionPreference = 'Stop'
-$sp = New-Object System.IO.Ports.SerialPort $PortName, $BaudRate, $Parity, $DataBits, $StopBits
-$sp.Handshake = $Handshake
-$sp.DtrEnable = $Dtr
-$sp.RtsEnable = $Rts
-$sp.ReadTimeout = 50
-$sp.Open()
-Write-Output '{"type":"open"}'
-[Console]::Out.Flush()
+Add-Type -ReferencedAssemblies System.dll, System.Web.Extensions.dll -TypeDefinition @'
+using System;
+using System.IO.Ports;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Collections.Generic;
 
-$inTask = [Console]::In.ReadLineAsync()
-$buf = New-Object byte[] 4096
-$lastSig = ""
+public class SerialWorker {
+  public static void Run(string port, int baud, string parity, int dataBits, string stopBits, string handshake, bool dtr, bool rts) {
+    var sp = new SerialPort(port, baud, (Parity)Enum.Parse(typeof(Parity), parity), dataBits, (StopBits)Enum.Parse(typeof(StopBits), stopBits));
+    sp.Handshake = (Handshake)Enum.Parse(typeof(Handshake), handshake);
+    sp.DtrEnable = dtr;
+    sp.RtsEnable = rts;
+    sp.ReadTimeout = 50;
+    sp.Open();
 
-while ($sp.IsOpen) {
-  try {
-    $avail = $sp.BytesToRead
-    if ($avail -gt 0) {
-      $n = $sp.Read($buf, 0, [Math]::Min($avail, $buf.Length))
-      if ($n -gt 0) {
-        $b64 = [Convert]::ToBase64String($buf, 0, $n)
-        Write-Output ('{"type":"data","b64":"' + $b64 + '"}')
-        [Console]::Out.Flush()
+    var outLock = new object();
+    Action<string> emit = (json) => {
+      lock (outLock) {
+        Console.WriteLine(json);
+        Console.Out.Flush();
+      }
+    };
+    emit("{\\"type\\":\\"open\\"}");
+
+    bool running = true;
+    var rxThread = new Thread(() => {
+      var buf = new byte[4096];
+      string lastSig = "";
+      while (running && sp.IsOpen) {
+        try {
+          int avail = sp.BytesToRead;
+          if (avail > 0) {
+            int n = sp.Read(buf, 0, Math.Min(avail, buf.Length));
+            if (n > 0) {
+              emit("{\\"type\\":\\"data\\",\\"b64\\":\\"" + Convert.ToBase64String(buf, 0, n) + "\\"}");
+            }
+          }
+          string sig = sp.CtsHolding + "," + sp.DsrHolding + "," + sp.CDHolding;
+          if (sig != lastSig) {
+            lastSig = sig;
+            emit("{\\"type\\":\\"signals\\",\\"cts\\":" + sp.CtsHolding.ToString().ToLower() + ",\\"dsr\\":" + sp.DsrHolding.ToString().ToLower() + ",\\"dcd\\":" + sp.CDHolding.ToString().ToLower() + "}");
+          }
+          Thread.Sleep(10);
+        } catch (Exception ex) {
+          if (running) emit("{\\"type\\":\\"error\\",\\"message\\":\\"" + ex.Message.Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"") + "\\"}");
+          break;
+        }
+      }
+    });
+    rxThread.IsBackground = true;
+    rxThread.Start();
+
+    var ser = new JavaScriptSerializer();
+    while (running && sp.IsOpen) {
+      string line = Console.ReadLine();
+      if (line == null) break;
+      if (line.Trim().Length == 0) continue;
+      try {
+        var cmd = ser.Deserialize<Dictionary<string, object>>(line);
+        string op = cmd.ContainsKey("cmd") ? Convert.ToString(cmd["cmd"]) : "";
+        if (op == "close") break;
+        if (op == "write" && cmd.ContainsKey("b64")) {
+          byte[] bytes = Convert.FromBase64String(Convert.ToString(cmd["b64"]));
+          sp.Write(bytes, 0, bytes.Length);
+        } else if (op == "signals") {
+          if (cmd.ContainsKey("dtr")) sp.DtrEnable = Convert.ToBoolean(cmd["dtr"]);
+          if (cmd.ContainsKey("rts")) sp.RtsEnable = Convert.ToBoolean(cmd["rts"]);
+        }
+      } catch (Exception ex) {
+        emit("{\\"type\\":\\"error\\",\\"message\\":\\"" + ex.Message.Replace("\\\\", "\\\\\\\\").Replace("\\"", "\\\\\\"") + "\\"}");
       }
     }
-    $sig = "$($sp.CtsHolding),$($sp.DsrHolding),$($sp.CDHolding)"
-    if ($sig -ne $lastSig) {
-      $lastSig = $sig
-      $cts = $sp.CtsHolding.ToString().ToLower()
-      $dsr = $sp.DsrHolding.ToString().ToLower()
-      $dcd = $sp.CDHolding.ToString().ToLower()
-      Write-Output ('{"type":"signals","cts":' + $cts + ',"dsr":' + $dsr + ',"dcd":' + $dcd + '}')
-      [Console]::Out.Flush()
-    }
-    if ($inTask.IsCompleted) {
-      $line = $inTask.Result
-      if ($null -eq $line) { break }
-      $cmd = $line | ConvertFrom-Json
-      if ($cmd.cmd -eq 'close') { break }
-      elseif ($cmd.cmd -eq 'write') {
-        $bytes = [Convert]::FromBase64String($cmd.b64)
-        $sp.Write($bytes, 0, $bytes.Length)
-      } elseif ($cmd.cmd -eq 'signals') {
-        $sp.DtrEnable = [bool]$cmd.dtr
-        $sp.RtsEnable = [bool]$cmd.rts
-      }
-      $inTask = [Console]::In.ReadLineAsync()
-    }
-    Start-Sleep -Milliseconds 10
-  } catch {
-    $errMsg = $_.Exception.Message -replace '"', '\\"'
-    Write-Output ('{"type":"error","message":"' + $errMsg + '"}')
-    [Console]::Out.Flush()
-    break
+    running = false;
+    try { if (sp.IsOpen) sp.Close(); } catch {}
+    sp.Dispose();
   }
 }
-if ($sp.IsOpen) { $sp.Close() }
-$sp.Dispose()
+'@
+[SerialWorker]::Run($env:SM_PORT, [int]$env:SM_BAUD, $env:SM_PARITY, [int]$env:SM_DATABITS, $env:SM_STOPBITS, $env:SM_HANDSHAKE, ($env:SM_DTR -eq 'true'), ($env:SM_RTS -eq 'true'))
 `;
 
 export class Win32SerialBackend extends EventEmitter implements SerialBackend {
@@ -238,21 +251,22 @@ export class Win32SerialBackend extends EventEmitter implements SerialBackend {
     const flowMap = { none: 'None', rtscts: 'RequestToSend', xonxoff: 'XOnXOff' } as const;
 
     const encoded = Buffer.from(WIN32_WORKER_SCRIPT, 'utf16le').toString('base64');
-    const args = [
-      '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded,
-      '-PortName', opts.path,
-      '-BaudRate', String(opts.baudRate),
-      '-DataBits', String(opts.dataBits),
-      '-Parity', parityMap[opts.parity],
-      '-StopBits', stopMap[opts.stopBits],
-      '-Handshake', flowMap[opts.flowControl],
-      '-Dtr', opts.dtr ? 'true' : 'false',
-      '-Rts', opts.rts ? 'true' : 'false',
-    ];
+    const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded];
+    const env = {
+      ...process.env,
+      SM_PORT: opts.path,
+      SM_BAUD: String(opts.baudRate),
+      SM_DATABITS: String(opts.dataBits),
+      SM_PARITY: parityMap[opts.parity],
+      SM_STOPBITS: stopMap[opts.stopBits],
+      SM_HANDSHAKE: flowMap[opts.flowControl],
+      SM_DTR: opts.dtr ? 'true' : 'false',
+      SM_RTS: opts.rts ? 'true' : 'false',
+    };
 
     return new Promise((resolve, reject) => {
       let settled = false;
-      const proc = cp.spawn('powershell.exe', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      const proc = cp.spawn('powershell.exe', args, { stdio: ['pipe', 'pipe', 'pipe'], env });
       this.proc = proc;
       this.stdoutBuf = '';
 

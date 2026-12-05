@@ -2,7 +2,7 @@
   "name": "serialmap-monitor",
   "displayName": "SerialMap — Serial, Binary & Plotter Monitor",
   "description": "Power serial port monitor for embedded development: Text/Hex/Mixed view, ANSI colors, SLIP/COBS/STX-ETX/Modbus-RTU framing, live telemetry plotter, DTR/RTS/CTS/DSR/DCD control, TX macros, and HexMap capture export.",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "publisher": "MohamedHakeem",
   "license": "MIT",
   "icon": "icon.png",
@@ -78,6 +78,11 @@
           "type": "number",
           "default": 2000,
           "description": "Maximum console entries retained in the monitor view"
+        },
+        "serialmap.showSimulatedPort": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the built-in SIM:Loopback offline demo port in the port selector"
         }
       }
     }

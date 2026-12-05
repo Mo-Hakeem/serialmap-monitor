@@ -151,7 +151,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const listAllPorts = async (): Promise<PortInfo[]> => {
     const real = await realBackend.listPorts();
-    const sim = await simBackend.listPorts();
+    const showSim = vscode.workspace.getConfiguration('serialmap').get<boolean>('showSimulatedPort', false);
+    const sim = showSim ? await simBackend.listPorts() : [];
     const tcp = context.workspaceState.get<string[]>(TCP_PORTS_KEY, []).map((p) => ({
       path: p,
       friendlyName: 'TCP Socket UART Bridge',

@@ -251,6 +251,7 @@ export class PacketFramer {
     }
 
     if (this.mode === 'newline') {
+      this.clearTimer();
       for (let i = 0; i < chunk.length; i++) {
         const b = chunk[i];
         this.buf.push(b);
@@ -258,6 +259,11 @@ export class PacketFramer {
           onPacket({ data: new Uint8Array(this.buf), timestamp: now });
           this.buf = [];
         }
+      }
+      if (this.buf.length > 0) {
+        this.timer = setTimeout(() => {
+          this.flush(onPacket);
+        }, Math.max(80, this.timeoutMs));
       }
       return;
     }

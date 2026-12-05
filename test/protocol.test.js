@@ -38,6 +38,12 @@ test('PacketFramer: newline, SLIP, COBS, STX/ETX, and Modbus-RTU CRC', async () 
   assert.strictEqual(Buffer.from(nlOut[0].data).toString(), 'hello\n');
   assert.strictEqual(Buffer.from(nlOut[1].data).toString(), 'world\n');
 
+  // Newline idle flush for unterminated prompts/data
+  nl.push(new Uint8Array(Buffer.from('rrr')), (p) => nlOut.push(p));
+  await new Promise((r) => setTimeout(r, 120));
+  assert.strictEqual(nlOut.length, 3);
+  assert.strictEqual(Buffer.from(nlOut[2].data).toString(), 'rrr');
+
   // SLIP
   const slip = new PacketFramer('slip');
   const slipOut = [];

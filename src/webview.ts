@@ -52,15 +52,15 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   .console-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .console { flex: 1; overflow-y: auto; padding: 6px 8px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-break: break-all; }
   .line { display: flex; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.03); align-items: baseline; }
-  .line.tx { background: rgba(59, 142, 234, 0.08); }
+  .line.tx { background: rgba(59, 142, 234, 0.08); color: #9cdcfe; }
   .line.rx { background: rgba(35, 209, 139, 0.03); }
   .line.matched { background: rgba(204, 167, 0, 0.16); border-left: 2px solid var(--warn); padding-left: 4px; }
   mark.hit { background: rgba(255, 213, 0, 0.35); color: #fff; border-radius: 2px; padding: 0 1px; }
   .ctrl-tag { display: inline-block; background: rgba(197, 134, 192, 0.22); color: #e5a9e0; border: 1px solid rgba(197, 134, 192, 0.4); border-radius: 3px; padding: 0 3px; margin: 0 1px; font-size: 10px; font-weight: 600; }
-  .ts { color: #6b9bd2; font-size: 10px; flex-shrink: 0; user-select: none; }
+  .ts { color: #d7ba7d; font-size: 10px; flex-shrink: 0; user-select: none; opacity: 0.9; }
   .badge { font-size: 10px; padding: 0 4px; border-radius: 2px; flex-shrink: 0; height: 16px; line-height: 16px; font-weight: 600; }
-  .badge.tx { background: rgba(59, 142, 234, 0.22); color: #6cb6ff; }
-  .badge.rx { background: rgba(35, 209, 139, 0.18); color: #4ec9b0; }
+  .badge.tx { background: rgba(59, 142, 234, 0.25); color: #6cb6ff; }
+  .badge.rx { background: rgba(35, 209, 139, 0.2); color: #3fb950; }
   .badge.ok { background: rgba(35,209,139,0.2); color: var(--ok); }
   .badge.bad { background: rgba(241,76,76,0.2); color: var(--err); }
   .plotter-pane { width: 42%; min-width: 260px; border-left: 1px solid var(--border); display: none; flex-direction: column; background: #181818; }

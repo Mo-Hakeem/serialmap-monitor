@@ -28,7 +28,8 @@ interface MonitorSettings {
   flowControl?: 'none' | 'rtscts' | 'xonxoff';
   framing?: FramingMode;
   viewMode?: 'text' | 'hex' | 'mixed';
-  tsMode?: 'off' | 'wall' | 'delta';
+  tsEnabled?: boolean;
+  tsMode?: 'wall' | 'delta';
   lineEnding?: 'none' | 'lf' | 'cr' | 'crlf';
   autoReconnect?: boolean;
   clearOnConnect?: boolean;
@@ -104,8 +105,9 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const formatLogTs = (ts: number): string => {
-    const mode = getSettings().tsMode ?? 'wall';
-    if (mode === 'off') return '';
+    const s = getSettings();
+    if (s.tsEnabled === false) return '';
+    const mode = s.tsMode ?? 'wall';
     if (mode === 'delta') {
       const d = lastLogTs ? (ts - lastLogTs) : 0;
       lastLogTs = ts;

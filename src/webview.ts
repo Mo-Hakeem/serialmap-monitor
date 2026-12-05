@@ -101,6 +101,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     <button id="pauseBtn" title="Pause / Resume Auto-Scroll">Pause</button>
     <button id="clearBtn" title="Clear Console">Clear</button>
     <button id="plotToggleBtn" title="Toggle Live Telemetry Plotter">Plotter</button>
+    <button id="tsBtn" class="active" title="Enable / Disable Timestamps (configure format in Settings)">TS</button>
     <button id="logFileBtn" title="Stream live log to file (mirrored in panel)">Log File</button>
     <span id="pinsInline" class="row-wrap" style="display:none;gap:4px">
       <span id="ctsLed" class="led"><span class="dot"></span>CTS</span>
@@ -199,9 +200,8 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
             </select>
           </div>
           <div class="field">
-            <label>Timestamps</label>
+            <label>Timestamp Format</label>
             <select id="tsMode">
-              <option value="off">Disabled</option>
               <option value="wall" selected>Wall Clock</option>
               <option value="delta">Delta (ms)</option>
             </select>
@@ -239,7 +239,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   const ctsLed = el('ctsLed'), dsrLed = el('dsrLed'), dcdLed = el('dcdLed'), pinsInline = el('pinsInline');
   const viewMode = el('viewMode'), framingMode = el('framingMode'), tsMode = el('tsMode');
   const filterInput = el('filterInput'), catchInput = el('catchInput'), catchCountEl = el('catchCount'), catchBar = el('catchBar');
-  const pauseBtn = el('pauseBtn'), plotToggleBtn = el('plotToggleBtn'), logFileBtn = el('logFileBtn');
+  const pauseBtn = el('pauseBtn'), plotToggleBtn = el('plotToggleBtn'), tsBtn = el('tsBtn'), logFileBtn = el('logFileBtn');
   const stopOnMatchBtn = el('stopOnMatchBtn'), unescapeTxBtn = el('unescapeTxBtn');
   const showCtrlChk = el('showCtrlChk'), catchChk = el('catchChk'), echoTxChk = el('echoTxChk');
   const clearOnConnChk = el('clearOnConnChk'), autoReconnectChk = el('autoReconnectChk');
@@ -250,7 +250,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   const txInput = el('txInput'), txMode = el('txMode'), lineEnding = el('lineEnding'), macrosBar = el('macrosBar');
 
   let connected = false, paused = false, plotPaused = false, dtr = true, rts = true;
-  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false;
+  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false, tsEnabled = true;
   let savedPort = '', catchHits = 0;
   let lastTs = 0, entries = [], txHistory = [], histIdx = -1, macros = [], repeatTimers = {};
   const series = new Map();
@@ -314,6 +314,12 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   framingMode.addEventListener('change', () => vscode.postMessage({ type: 'setFraming', framing: framingMode.value }));
   viewMode.addEventListener('change', () => { vscode.postMessage({ type: 'saveSettings', settings: { viewMode: viewMode.value } }); renderAll(); });
   tsMode.addEventListener('change', () => { vscode.postMessage({ type: 'saveSettings', settings: { tsMode: tsMode.value } }); renderAll(); });
+  tsBtn.addEventListener('click', () => {
+    tsEnabled = !tsEnabled;
+    tsBtn.classList.toggle('active', tsEnabled);
+    vscode.postMessage({ type: 'saveSettings', settings: { tsEnabled } });
+    renderAll();
+  });
   lineEnding.addEventListener('change', () => vscode.postMessage({ type: 'saveSettings', settings: { lineEnding: lineEnding.value } }));
   filterInput.addEventListener('input', renderAll);
 
@@ -372,8 +378,8 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   }
 
   function formatTs(ts) {
+    if (!tsEnabled) return '';
     const mode = tsMode.value;
-    if (mode === 'off') return '';
     if (mode === 'delta') {
       const d = lastTs ? (ts - lastTs) : 0;
       lastTs = ts;
@@ -600,7 +606,8 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       if (s.flowControl) el('flow').value = s.flowControl;
       if (s.framing) framingMode.value = s.framing;
       if (s.viewMode) viewMode.value = s.viewMode;
-      if (s.tsMode) tsMode.value = s.tsMode;
+      tsEnabled = s.tsEnabled !== false; tsBtn.classList.toggle('active', tsEnabled);
+      if (s.tsMode && (s.tsMode === 'wall' || s.tsMode === 'delta')) tsMode.value = s.tsMode;
       if (s.lineEnding) lineEnding.value = s.lineEnding;
       autoReconnect = !!s.autoReconnect; autoReconnectChk.checked = autoReconnect;
       clearOnConnect = !!s.clearOnConnect; clearOnConnChk.checked = clearOnConnect;

@@ -9,6 +9,7 @@ New-Item -ItemType Directory -Force "$stage\extension" | Out-Null
 Copy-Item "$root\extension.vsixmanifest" "$stage\"
 $optional = @('package.json','README.md','LICENSE','icon.png') | Where-Object { Test-Path "$root\$_" }
 Copy-Item $optional "$stage\extension\"
+if (Test-Path "$root\media") { Copy-Item -Recurse "$root\media" "$stage\extension\" }
 Copy-Item -Recurse "$root\out" "$stage\extension\"
 $contentTypes = @'
 <?xml version="1.0" encoding="utf-8"?>
@@ -17,6 +18,7 @@ $contentTypes = @'
   <Default Extension=".json" ContentType="application/json" />
   <Default Extension=".md" ContentType="text/markdown" />
   <Default Extension=".png" ContentType="image/png" />
+  <Default Extension=".svg" ContentType="image/svg+xml" />
   <Default Extension=".js" ContentType="application/javascript" />
   <Default Extension=".map" ContentType="application/json" />
   <Override PartName="/extension/LICENSE" ContentType="text/plain" />

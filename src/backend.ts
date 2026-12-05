@@ -170,35 +170,64 @@ export class Win32SerialBackend extends EventEmitter implements SerialBackend {
   isOpen(): boolean { return this.opened; }
 
   async listPorts(): Promise<PortInfo[]> {
-    const ps = `
-      $names = [System.IO.Ports.SerialPort]::GetPortNames()
-      $pnp = Get-CimInstance Win32_PnPEntity -Filter "Name LIKE '%(COM%'" -ErrorAction SilentlyContinue | Select-Object Name, Manufacturer, PNPDeviceID
-      $out = @()
-      foreach ($n in ($names | Sort-Object -Unique)) {
-        $match = $pnp | Where-Object { $_.Name -match "\\b$n\\b" } | Select-Object -First 1
-        $vid = $null; $pidHex = $null
-        if ($match -and $match.PNPDeviceID -match 'VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})') {
-          $vid = $Matches[1].ToUpper(); $pidHex = $Matches[2].ToUpper()
+    const map = new Map<string, PortInfo>();
+
+    // 1) Fast registry scan (~20ms) so ports appear even if WMI/PowerShell is slow
+    await new Promise<void>((resolve) => {
+      cp.execFile('reg.exe', ['query', 'HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM'], { timeout: 3000 }, (err, stdout) => {
+        if (!err && stdout) {
+          for (const line of stdout.split(/\r?\n/)) {
+            const m = /\bREG_SZ\s+(COM\d+)\b/i.exec(line);
+            if (m) {
+              const p = m[1].toUpperCase();
+              map.set(p, { path: p, friendlyName: p });
+            }
+          }
         }
-        $out += [pscustomobject]@{
-          path = $n
-          friendlyName = if ($match) { $match.Name } else { $n }
-          manufacturer = if ($match) { $match.Manufacturer } else { $null }
-          vendorId = $vid
-          productId = $pidHex
+        resolve();
+      });
+    });
+
+    // 2) Enrich with friendly names, VID/PID, manufacturer, and virtual COM ports via PowerShell
+    const ps = `
+      $map = @{}
+      foreach ($n in [System.IO.Ports.SerialPort]::GetPortNames()) {
+        $u = $n.Trim().ToUpper()
+        if ($u -match '^COM\\d+$') { $map[$u] = [pscustomobject]@{ path=$u; friendlyName=$u; manufacturer=$null; vendorId=$null; productId=$null } }
+      }
+      $pnp = Get-CimInstance Win32_PnPEntity -Filter "Name LIKE '%(COM%'" -ErrorAction SilentlyContinue | Select-Object Name, Manufacturer, PNPDeviceID
+      foreach ($item in $pnp) {
+        if ($item.Name -match '\\((COM\\d+)\\)') {
+          $p = $Matches[1].ToUpper()
+          $vid = $null; $pidHex = $null
+          if ($item.PNPDeviceID -match 'VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})') {
+            $vid = $Matches[1].ToUpper(); $pidHex = $Matches[2].ToUpper()
+          }
+          $map[$p] = [pscustomobject]@{ path=$p; friendlyName=$item.Name; manufacturer=$item.Manufacturer; vendorId=$vid; productId=$pidHex }
         }
       }
-      $out | ConvertTo-Json -Compress
+      $map.Values | ConvertTo-Json -Compress
     `;
-    return new Promise((resolve) => {
-      cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 5000 }, (err, stdout) => {
-        if (err || !stdout.trim()) { resolve([]); return; }
-        try {
-          const raw = JSON.parse(stdout.trim());
-          const arr = Array.isArray(raw) ? raw : [raw];
-          resolve(arr.filter((x) => x && x.path));
-        } catch { resolve([]); }
+    const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+    await new Promise<void>((resolve) => {
+      cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { timeout: 12000 }, (err, stdout) => {
+        if (!err && stdout.trim()) {
+          try {
+            const raw = JSON.parse(stdout.trim());
+            const arr = Array.isArray(raw) ? raw : [raw];
+            for (const x of arr) {
+              if (x && x.path) map.set(String(x.path).toUpperCase(), x);
+            }
+          } catch { /* ignore */ }
+        }
+        resolve();
       });
+    });
+
+    return [...map.values()].sort((a, b) => {
+      const na = parseInt(a.path.replace(/\D+/g, ''), 10) || 0;
+      const nb = parseInt(b.path.replace(/\D+/g, ''), 10) || 0;
+      return na - nb || a.path.localeCompare(b.path);
     });
   }
 

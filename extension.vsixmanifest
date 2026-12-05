@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Language="en-US" Id="serialmap-monitor" Version="0.4.2" Publisher="MohamedHakeem" />
+    <Identity Language="en-US" Id="serialmap-monitor" Version="0.4.3" Publisher="MohamedHakeem" />
     <DisplayName>SerialMap — Serial, Binary &amp; Plotter Monitor</DisplayName>
     <Description xml:space="preserve">Power serial port monitor for embedded development: Text/Hex/Mixed view, ANSI colors, SLIP/COBS/STX-ETX/Modbus-RTU framing, live telemetry plotter, DTR/RTS/CTS/DSR/DCD control, TX macros, and HexMap capture export.</Description>
     <Icon>extension/icon.png</Icon>

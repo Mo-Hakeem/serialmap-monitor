@@ -84,7 +84,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   <!-- Clean Primary Toolbar -->
   <div class="bar">
     <button id="connectBtn" class="primary" title="Start / Stop Monitoring">&#9654; Start</button>
-    <select id="portSelect" style="min-width:160px;max-width:240px" title="Serial Port"></select>
+    <select id="portSelect" style="min-width:130px;max-width:190px" title="Serial Port"></select>
     <button id="refreshPorts" title="Refresh Serial Ports">&#x21bb;</button>
     <select id="baudSelect" title="Baud Rate">
       <option>9600</option><option>19200</option><option>38400</option><option>57600</option>

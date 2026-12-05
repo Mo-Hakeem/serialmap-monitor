@@ -245,6 +245,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const handleMessage = async (msg: any, webview: vscode.Webview) => {
     if (msg.type === 'ready' || msg.type === 'listPorts') {
       const ports = await listAllPorts();
+      out.info(`listPorts: found ${ports.length} port(s) [${ports.map((p) => p.path).join(', ')}]`);
       lastPortsSig = ports.map((p) => p.path).join('|');
       void webview.postMessage({ type: 'ports', ports });
       void webview.postMessage({ type: 'settings', settings: getSettings() });

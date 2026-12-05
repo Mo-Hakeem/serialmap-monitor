@@ -336,6 +336,8 @@ export function activate(context: vscode.ExtensionContext): void {
         emitInfo(`[Log] Live logging started (mirrored in panel) → ${logFilePath}`);
         postAll({ type: 'logState', logging: true, path: logFilePath });
       }
+    } else if (msg.type === 'openTab') {
+      await vscode.commands.executeCommand('serialmap.openTab');
     } else if (msg.type === 'clearCapture') {
       rawChunks.length = 0;
       rawByteCount = 0;

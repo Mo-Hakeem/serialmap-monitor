@@ -22,10 +22,12 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     --err: #f14c4c;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 0; font-family: var(--vscode-font-family, sans-serif); font-size: 12px; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  body { margin: 0; padding: 0; font-family: var(--vscode-font-family, sans-serif); font-size: 12px; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; position: relative; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .sub-bar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .sub-bar.visible { display: flex; }
   select, input, button { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
-  button { background: var(--btn-sec); cursor: pointer; }
+  button { background: var(--btn-sec); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
   button.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
   button.danger { background: #8b2020; color: #fff; border-color: transparent; }
   button.active { outline: 1px solid var(--accent); background: #2d4f6c; color: #fff; }
@@ -35,15 +37,15 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   .led .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
   .led.on { opacity: 1; }
   .led.on .dot { background: var(--ok); box-shadow: 0 0 5px var(--ok); }
+  label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; cursor: pointer; user-select: none; }
+  label.chk input { margin: 0; padding: 0; }
+  .log-banner { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 8px; background: rgba(241, 76, 76, 0.14); border-bottom: 1px solid rgba(241, 76, 76, 0.4); font-size: 11px; }
+  .log-banner.visible { display: flex; }
   .main { flex: 1; display: flex; min-height: 0; overflow: hidden; }
   .console-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .console { flex: 1; overflow-y: auto; padding: 6px 8px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-break: break-all; }
   .line { display: flex; gap: 6px; padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
   .line.tx { background: rgba(0, 127, 212, 0.08); }
-  label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer; user-select: none; padding: 2px 5px; border: 1px solid var(--border); border-radius: 3px; background: var(--input-bg); }
-  label.chk input { margin: 0; padding: 0; }
-  .log-banner { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 8px; background: rgba(241, 76, 76, 0.14); border-bottom: 1px solid rgba(241, 76, 76, 0.4); font-size: 11px; }
-  .log-banner.visible { display: flex; }
   .line.matched { background: rgba(204, 167, 0, 0.16); border-left: 2px solid var(--warn); padding-left: 4px; }
   mark.hit { background: rgba(255, 213, 0, 0.35); color: #fff; border-radius: 2px; padding: 0 1px; }
   .ts { color: #888; font-size: 10px; flex-shrink: 0; user-select: none; }
@@ -57,84 +59,74 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   .legend-item { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
   canvas { flex: 1; width: 100%; height: 100%; display: block; }
-  .macros-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--border); }
+  .macros-bar { display: none; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--border); }
+  .macros-bar.visible { display: flex; }
   .macro-chip { display: inline-flex; align-items: center; gap: 4px; background: #2d2d30; border: 1px solid var(--border); border-radius: 3px; padding: 2px 6px; font-size: 11px; }
   .macro-chip .del { cursor: pointer; color: #999; margin-left: 2px; }
   .macro-chip .del:hover { color: var(--err); }
-  .tx-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel); border-top: 1px solid var(--border); }
+  .tx-bar { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border-top: 1px solid var(--border); }
   .tx-bar input[type="text"] { flex: 1; font-family: var(--vscode-editor-font-family, monospace); }
+
+  /* Settings Popover Modal */
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 50; align-items: flex-start; justify-content: center; padding-top: 28px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; width: min(520px, 94vw); max-height: 82vh; overflow-y: auto; box-shadow: 0 8px 28px rgba(0,0,0,0.5); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .modal-head strong { font-size: 13px; }
+  .sec-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; opacity: 0.7; margin-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 10px; opacity: 0.8; }
+  .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 </style>
 </head>
 <body>
+  <!-- Clean Primary Toolbar -->
   <div class="bar">
-    <select id="portSelect" style="min-width:170px" title="Serial Port"></select>
+    <button id="connectBtn" class="primary" title="Start / Stop Monitoring">&#9654; Start</button>
+    <select id="portSelect" style="min-width:160px;max-width:240px" title="Serial Port"></select>
     <button id="refreshPorts" title="Refresh Serial Ports">&#x21bb;</button>
-    <button id="addTcpBtn" title="Add TCP UART Bridge (tcp://host:port)">+ TCP</button>
     <select id="baudSelect" title="Baud Rate">
       <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
       <option selected>${defaultBaud}</option><option>230400</option><option>460800</option><option>921600</option>
       <option value="custom">Custom...</option>
     </select>
     <input id="customBaud" type="number" placeholder="Baud" style="width:72px;display:none" value="${defaultBaud}">
-    <select id="dataBits" title="Data Bits"><option value="8" selected>8</option><option value="7">7</option><option value="6">6</option><option value="5">5</option></select>
-    <select id="parity" title="Parity"><option value="none" selected>N</option><option value="even">E</option><option value="odd">O</option></select>
-    <select id="stopBits" title="Stop Bits"><option value="1" selected>1</option><option value="1.5">1.5</option><option value="2">2</option></select>
-    <select id="flow" title="Flow Control"><option value="none" selected>No Flow</option><option value="rtscts">RTS/CTS</option><option value="xonxoff">XON/XOFF</option></select>
-    <button id="connectBtn" class="primary">Connect</button>
-    <div class="sep"></div>
-    <button id="dtrBtn" title="Toggle DTR">DTR</button>
-    <button id="rtsBtn" title="Toggle RTS">RTS</button>
-    <span id="ctsLed" class="led"><span class="dot"></span>CTS</span>
-    <span id="dsrLed" class="led"><span class="dot"></span>DSR</span>
-    <span id="dcdLed" class="led"><span class="dot"></span>DCD</span>
-  </div>
-
-  <div class="bar">
-    <select id="viewMode" title="Display Mode">
+    <select id="viewMode" title="View Mode">
       <option value="text" selected>Text</option>
-      <option value="hex">Hex Dump</option>
+      <option value="hex">Hex</option>
       <option value="mixed">Mixed</option>
     </select>
-    <select id="framingMode" title="Packet Framing">
-      <option value="newline" selected>Newline</option>
-      <option value="none">Raw</option>
-      <option value="timeout">Timeout (40ms)</option>
-      <option value="slip">SLIP (0xC0)</option>
-      <option value="cobs">COBS (0x00)</option>
-      <option value="stx_etx">STX / ETX</option>
-      <option value="modbus_rtu">Modbus-RTU (CRC16)</option>
-    </select>
-    <select id="tsMode" title="Timestamps">
-      <option value="off">No TS</option>
-      <option value="wall" selected>Wall Clock</option>
-      <option value="delta">Delta (ms)</option>
-    </select>
-    <input id="filterInput" type="text" placeholder="Filter (text or /regex/)" style="width:130px">
-    <label class="chk" title="Visualize ASCII control chars (<TAB>, <CR>, <LF>, <NUL>, <ESC>)"><input id="showCtrlChk" type="checkbox"> Show Ctrl</label>
-    <label class="chk" title="Show/hide Catch & Highlight controls"><input id="catchChk" type="checkbox"> Catch</label>
-    <span id="catchGroup" style="display:none;align-items:center;gap:4px">
-      <input id="catchInput" type="text" placeholder="Catch (e.g. \\t, ERR)" style="width:135px" title="Highlight & catch specific chars/patterns (supports \\t, \\r, \\n, \\xHH, or /regex/)">
-      <span id="catchCount" class="badge ok" style="display:none">0</span>
-      <button id="stopOnMatchBtn" title="Auto-pause scrolling when Catch pattern matches">Stop on Match</button>
-    </span>
-    <button id="pauseBtn">Pause</button>
-    <button id="clearBtn">Clear</button>
-    <button id="copyBtn" title="Copy visible console output">Copy</button>
-    <button id="autoReconnectBtn" title="Auto-reconnect if USB serial port resets">Auto-Reconnect</button>
-    <button id="clearOnConnBtn" title="Clear console on connect">Clear on Connect</button>
-    <button id="echoTxBtn" class="active" title="Show sent TX packets in console">Echo TX</button>
-    <button id="plotToggleBtn">Plotter</button>
     <div class="sep"></div>
-    <button id="logFileBtn" title="Stream live log directly to a .log file (respects timestamp setting)">Log File</button>
-    <button id="saveLogBtn">Save .log</button>
-    <button id="saveBinBtn">Save .bin</button>
-    <button id="openHexMapBtn" title="Open capture in HexMap">HexMap</button>
+    <button id="pauseBtn" title="Pause / Resume Auto-Scroll">Pause</button>
+    <button id="clearBtn" title="Clear Console">Clear</button>
+    <button id="plotToggleBtn" title="Toggle Live Telemetry Plotter">Plotter</button>
+    <button id="logFileBtn" title="Stream live log to file (mirrored in panel)">Log File</button>
+    <span id="pinsInline" class="row-wrap" style="display:none;gap:4px">
+      <span id="ctsLed" class="led"><span class="dot"></span>CTS</span>
+      <span id="dsrLed" class="led"><span class="dot"></span>DSR</span>
+      <span id="dcdLed" class="led"><span class="dot"></span>DCD</span>
+    </span>
+    <div style="flex:1"></div>
+    <button id="newTabBtn" title="Open an additional monitor tab">+ Tab</button>
+    <button id="settingsBtn" title="Configure Serial, Framing, Catch, Signals & Export">&#9881; Settings</button>
   </div>
 
+  <!-- Optional Filter / Catch Strip (only visible when Filter or Catch is enabled) -->
+  <div id="catchBar" class="sub-bar">
+    <input id="filterInput" type="text" placeholder="Filter (text or /regex/)" style="width:160px">
+    <input id="catchInput" type="text" placeholder="Catch/Highlight (e.g. \\t, ERR)" style="width:170px" title="Highlight & catch specific chars/patterns (supports \\t, \\r, \\n, \\xHH, or /regex/)">
+    <span id="catchCount" class="badge ok" style="display:none">0</span>
+    <button id="stopOnMatchBtn" title="Auto-pause scrolling when Catch pattern matches">Stop on Match</button>
+  </div>
+
+  <!-- Live File Logging Mirror Banner -->
   <div id="logBanner" class="log-banner">
     <span id="logBannerText">&#9679; Mirroring to log file...</span>
     <button id="stopLogBannerBtn">Stop Log</button>
   </div>
+
+  <!-- Main Console + Plotter -->
   <div class="main">
     <div class="console-wrap">
       <div id="console" class="console"></div>
@@ -152,17 +144,89 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     </div>
   </div>
 
+  <!-- Macros Bar (shown when macros exist or toggled in Settings) -->
   <div class="macros-bar" id="macrosBar">
     <span style="opacity:0.7;font-size:11px">Macros:</span>
     <button id="addMacroBtn">+ Add Macro</button>
   </div>
 
+  <!-- Compact TX Bar -->
   <div class="tx-bar">
-    <select id="txMode"><option value="text" selected>Text</option><option value="hex">Hex</option></select>
-    <button id="unescapeTxBtn" class="active" title="Interpret \\t, \\r, \\n, \\0, \\xHH escape sequences in Text mode">Esc</button>
-    <select id="lineEnding"><option value="crlf" selected>CRLF</option><option value="lf">LF</option><option value="cr">CR</option><option value="none">None</option></select>
-    <input id="txInput" type="text" placeholder="Type command (Up/Down for history, \\t for tab) or hex bytes (e.g. 01 03 00 00 00 02 C4 0B)...">
+    <select id="txMode" title="Send Mode"><option value="text" selected>Text</option><option value="hex">Hex</option></select>
+    <button id="unescapeTxBtn" class="active" title="Interpret \\t, \\r, \\n, \\0, \\xHH escapes in Text mode">Esc</button>
+    <select id="lineEnding" title="Line Ending"><option value="crlf" selected>CRLF</option><option value="lf">LF</option><option value="cr">CR</option><option value="none">None</option></select>
+    <input id="txInput" type="text" placeholder="Send command (Up/Down history, \\t for tab) or hex bytes...">
     <button id="sendBtn" class="primary" disabled>Send</button>
+  </div>
+
+  <!-- Settings Modal Popup -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <strong>&#9881; SerialMap Settings</strong>
+        <button id="closeSettingsBtn">Done</button>
+      </div>
+
+      <div>
+        <div class="sec-title">Serial Parameters &amp; Bridge</div>
+        <div class="grid">
+          <div class="field"><label>Data Bits</label><select id="dataBits"><option value="8" selected>8</option><option value="7">7</option><option value="6">6</option><option value="5">5</option></select></div>
+          <div class="field"><label>Parity</label><select id="parity"><option value="none" selected>None</option><option value="even">Even</option><option value="odd">Odd</option></select></div>
+          <div class="field"><label>Stop Bits</label><select id="stopBits"><option value="1" selected>1</option><option value="1.5">1.5</option><option value="2">2</option></select></div>
+          <div class="field"><label>Flow Control</label><select id="flow"><option value="none" selected>None</option><option value="rtscts">RTS/CTS</option><option value="xonxoff">XON/XOFF</option></select></div>
+        </div>
+        <div class="row-wrap" style="margin-top:8px">
+          <button id="dtrBtn">DTR</button>
+          <button id="rtsBtn">RTS</button>
+          <button id="addTcpBtn">+ Add TCP Socket</button>
+          <label class="chk"><input id="showPinsChk" type="checkbox"> Show CTS/DSR/DCD in toolbar</label>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">Framing, Timestamps &amp; Display</div>
+        <div class="grid">
+          <div class="field">
+            <label>Packet Framing</label>
+            <select id="framingMode">
+              <option value="newline" selected>Newline</option>
+              <option value="none">Raw</option>
+              <option value="timeout">Timeout (40ms)</option>
+              <option value="slip">SLIP (0xC0)</option>
+              <option value="cobs">COBS (0x00)</option>
+              <option value="stx_etx">STX / ETX</option>
+              <option value="modbus_rtu">Modbus-RTU (CRC16)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Timestamps</label>
+            <select id="tsMode">
+              <option value="off">Disabled</option>
+              <option value="wall" selected>Wall Clock</option>
+              <option value="delta">Delta (ms)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-wrap" style="margin-top:10px">
+          <label class="chk"><input id="showCtrlChk" type="checkbox"> Show Ctrl (&lt;TAB&gt;, &lt;CR&gt;, &lt;LF&gt;)</label>
+          <label class="chk"><input id="catchChk" type="checkbox"> Filter &amp; Catch Bar</label>
+          <label class="chk"><input id="echoTxChk" type="checkbox" checked> Echo TX</label>
+          <label class="chk"><input id="clearOnConnChk" type="checkbox"> Clear on Connect</label>
+          <label class="chk"><input id="autoReconnectChk" type="checkbox"> Auto-Reconnect</label>
+          <label class="chk"><input id="showMacrosChk" type="checkbox"> Show Macros Bar</label>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title">Capture &amp; Export</div>
+        <div class="row-wrap">
+          <button id="copyBtn">Copy Console</button>
+          <button id="saveLogBtn">Save .log</button>
+          <button id="saveBinBtn">Save .bin</button>
+          <button id="openHexMapBtn">Open in HexMap</button>
+        </div>
+      </div>
+    </div>
   </div>
 
 <script nonce="${nonce}">
@@ -172,24 +236,38 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   const portSelect = el('portSelect'), baudSelect = el('baudSelect'), customBaud = el('customBaud');
   const connectBtn = el('connectBtn'), sendBtn = el('sendBtn'), consoleEl = el('console');
   const dtrBtn = el('dtrBtn'), rtsBtn = el('rtsBtn');
-  const ctsLed = el('ctsLed'), dsrLed = el('dsrLed'), dcdLed = el('dcdLed');
+  const ctsLed = el('ctsLed'), dsrLed = el('dsrLed'), dcdLed = el('dcdLed'), pinsInline = el('pinsInline');
   const viewMode = el('viewMode'), framingMode = el('framingMode'), tsMode = el('tsMode');
-  const filterInput = el('filterInput'), catchInput = el('catchInput'), catchCountEl = el('catchCount'), catchGroup = el('catchGroup');
+  const filterInput = el('filterInput'), catchInput = el('catchInput'), catchCountEl = el('catchCount'), catchBar = el('catchBar');
   const pauseBtn = el('pauseBtn'), plotToggleBtn = el('plotToggleBtn'), logFileBtn = el('logFileBtn');
-  const stopOnMatchBtn = el('stopOnMatchBtn'), showCtrlChk = el('showCtrlChk'), catchChk = el('catchChk'), unescapeTxBtn = el('unescapeTxBtn');
+  const stopOnMatchBtn = el('stopOnMatchBtn'), unescapeTxBtn = el('unescapeTxBtn');
+  const showCtrlChk = el('showCtrlChk'), catchChk = el('catchChk'), echoTxChk = el('echoTxChk');
+  const clearOnConnChk = el('clearOnConnChk'), autoReconnectChk = el('autoReconnectChk');
+  const showMacrosChk = el('showMacrosChk'), showPinsChk = el('showPinsChk');
+  const settingsModal = el('settingsModal'), settingsBtn = el('settingsBtn');
   const logBanner = el('logBanner'), logBannerText = el('logBannerText');
-  const autoReconnectBtn = el('autoReconnectBtn'), clearOnConnBtn = el('clearOnConnBtn'), echoTxBtn = el('echoTxBtn');
   const plotterPane = el('plotterPane'), plotCanvas = el('plotCanvas'), plotLegend = el('plotLegend');
   const txInput = el('txInput'), txMode = el('txMode'), lineEnding = el('lineEnding'), macrosBar = el('macrosBar');
 
   let connected = false, paused = false, plotPaused = false, dtr = true, rts = true;
-  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false;
-  let catchHits = 0;
-  let savedPort = '';
+  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false;
+  let savedPort = '', catchHits = 0;
   let lastTs = 0, entries = [], txHistory = [], histIdx = -1, macros = [], repeatTimers = {};
-  const series = new Map(); // name -> { color, hidden, values: number[] }
+  const series = new Map();
   const COLORS = ['#4ec9b0','#ce9178','#569cd6','#dcdcaa','#c586c0','#f14c4c','#9cdcfe'];
   let colorIdx = 0;
+
+  settingsBtn.addEventListener('click', () => settingsModal.classList.add('open'));
+  el('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.remove('open'));
+  settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) settingsModal.classList.remove('open'); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') settingsModal.classList.remove('open'); });
+  el('newTabBtn').addEventListener('click', () => vscode.postMessage({ type: 'openTab' }));
+
+  function syncBars() {
+    catchBar.classList.toggle('visible', catchEnabled);
+    pinsInline.style.display = showPins ? 'inline-flex' : 'none';
+    macrosBar.classList.toggle('visible', showMacros || macros.length > 0);
+  }
 
   function renderPorts(ports) {
     const prev = portSelect.value || savedPort;
@@ -244,32 +322,14 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     pauseBtn.classList.toggle('active', paused);
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
   });
-  autoReconnectBtn.addEventListener('click', () => {
-    autoReconnect = !autoReconnect;
-    autoReconnectBtn.classList.toggle('active', autoReconnect);
-    vscode.postMessage({ type: 'saveSettings', settings: { autoReconnect } });
-  });
-  clearOnConnBtn.addEventListener('click', () => {
-    clearOnConnect = !clearOnConnect;
-    clearOnConnBtn.classList.toggle('active', clearOnConnect);
-    vscode.postMessage({ type: 'saveSettings', settings: { clearOnConnect } });
-  });
-  echoTxBtn.addEventListener('click', () => {
-    echoTx = !echoTx;
-    echoTxBtn.classList.toggle('active', echoTx);
-    vscode.postMessage({ type: 'saveSettings', settings: { echoTx } });
-  });
-  showCtrlChk.addEventListener('change', () => {
-    showCtrl = showCtrlChk.checked;
-    vscode.postMessage({ type: 'saveSettings', settings: { showCtrl } });
-    renderAll();
-  });
-  catchChk.addEventListener('change', () => {
-    catchEnabled = catchChk.checked;
-    catchGroup.style.display = catchEnabled ? 'inline-flex' : 'none';
-    vscode.postMessage({ type: 'saveSettings', settings: { catchEnabled } });
-    renderAll();
-  });
+  autoReconnectChk.addEventListener('change', () => { autoReconnect = autoReconnectChk.checked; vscode.postMessage({ type: 'saveSettings', settings: { autoReconnect } }); });
+  clearOnConnChk.addEventListener('change', () => { clearOnConnect = clearOnConnChk.checked; vscode.postMessage({ type: 'saveSettings', settings: { clearOnConnect } }); });
+  echoTxChk.addEventListener('change', () => { echoTx = echoTxChk.checked; vscode.postMessage({ type: 'saveSettings', settings: { echoTx } }); });
+  showCtrlChk.addEventListener('change', () => { showCtrl = showCtrlChk.checked; vscode.postMessage({ type: 'saveSettings', settings: { showCtrl } }); renderAll(); });
+  catchChk.addEventListener('change', () => { catchEnabled = catchChk.checked; syncBars(); vscode.postMessage({ type: 'saveSettings', settings: { catchEnabled } }); renderAll(); });
+  showMacrosChk.addEventListener('change', () => { showMacros = showMacrosChk.checked; syncBars(); });
+  showPinsChk.addEventListener('change', () => { showPins = showPinsChk.checked; syncBars(); });
+
   unescapeTxBtn.addEventListener('click', () => {
     unescapeTx = !unescapeTx;
     unescapeTxBtn.classList.toggle('active', unescapeTx);
@@ -282,10 +342,9 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   catchInput.addEventListener('input', () => { catchHits = 0; renderAll(); });
   logFileBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleLogFile' }));
   el('stopLogBannerBtn').addEventListener('click', () => vscode.postMessage({ type: 'toggleLogFile' }));
-  el('copyBtn').addEventListener('click', () => {
-    if (navigator.clipboard) navigator.clipboard.writeText(consoleEl.innerText || '');
-  });
-  el('clearBtn').addEventListener('click', () => { entries = []; consoleEl.innerHTML = ''; lastTs = 0; vscode.postMessage({ type: 'clearCapture' }); });
+
+  el('copyBtn').addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(consoleEl.innerText || ''); });
+  el('clearBtn').addEventListener('click', () => { entries = []; consoleEl.innerHTML = ''; lastTs = 0; catchHits = 0; vscode.postMessage({ type: 'clearCapture' }); });
   el('saveLogBtn').addEventListener('click', () => vscode.postMessage({ type: 'saveLog', text: entries.map(e => e.plainText).join('\\n') }));
   el('saveBinBtn').addEventListener('click', () => vscode.postMessage({ type: 'saveBin' }));
   el('openHexMapBtn').addEventListener('click', () => vscode.postMessage({ type: 'openHexMap' }));
@@ -302,6 +361,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   el('plotClearBtn').addEventListener('click', () => { series.clear(); plotLegend.innerHTML = ''; drawPlot(); });
 
   function matchesFilter(str) {
+    if (!catchEnabled) return true;
     const q = filterInput.value.trim();
     if (!q) return true;
     if (q.startsWith('/') && q.lastIndexOf('/') > 0) {
@@ -367,7 +427,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         if (m.index > last) body.appendChild(document.createTextNode(bodyText.slice(last, m.index)));
         const mk = document.createElement('mark');
         mk.className = 'hit';
-        mk.textContent = m[0] === '\t' ? '\\t' : m[0];
+        mk.textContent = m[0] === '\\t' ? '\\\\t' : m[0];
         body.appendChild(mk);
         last = catchRe.lastIndex;
         if (!m[0]) break;
@@ -400,7 +460,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         frag.appendChild(res.row);
       }
     }
-    catchCountEl.style.display = catchInput.value ? 'inline-block' : 'none';
+    catchCountEl.style.display = (catchEnabled && catchInput.value) ? 'inline-block' : 'none';
     catchCountEl.textContent = String(catchHits);
     consoleEl.appendChild(frag);
     if (!paused) consoleEl.scrollTop = consoleEl.scrollHeight;
@@ -464,6 +524,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       chip.appendChild(del);
       macrosBar.insertBefore(chip, el('addMacroBtn'));
     }
+    syncBars();
   }
   el('addMacroBtn').addEventListener('click', () => vscode.postMessage({ type: 'promptMacro' }));
 
@@ -541,13 +602,13 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       if (s.viewMode) viewMode.value = s.viewMode;
       if (s.tsMode) tsMode.value = s.tsMode;
       if (s.lineEnding) lineEnding.value = s.lineEnding;
-      autoReconnect = !!s.autoReconnect; autoReconnectBtn.classList.toggle('active', autoReconnect);
-      clearOnConnect = !!s.clearOnConnect; clearOnConnBtn.classList.toggle('active', clearOnConnect);
-      echoTx = s.echoTx !== false; echoTxBtn.classList.toggle('active', echoTx);
+      autoReconnect = !!s.autoReconnect; autoReconnectChk.checked = autoReconnect;
+      clearOnConnect = !!s.clearOnConnect; clearOnConnChk.checked = clearOnConnect;
+      echoTx = s.echoTx !== false; echoTxChk.checked = echoTx;
       showCtrl = !!s.showCtrl; showCtrlChk.checked = showCtrl;
       catchEnabled = !!s.catchEnabled; catchChk.checked = catchEnabled;
-      catchGroup.style.display = catchEnabled ? 'inline-flex' : 'none';
       unescapeTx = s.unescapeTx !== false; unescapeTxBtn.classList.toggle('active', unescapeTx);
+      syncBars();
     }
     else if (m.type === 'logState') {
       logFileBtn.classList.toggle('danger', !!m.logging);
@@ -558,7 +619,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     }
     else if (m.type === 'state') {
       connected = m.connected;
-      connectBtn.textContent = connected ? 'Disconnect' : 'Connect';
+      connectBtn.innerHTML = connected ? '&#9632; Stop' : '&#9654; Start';
       connectBtn.className = connected ? 'danger' : 'primary';
       sendBtn.disabled = !connected;
       if (!connected) {
@@ -579,7 +640,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       if (res) {
         if (res.isHit) {
           catchHits++;
-          catchCountEl.style.display = 'inline-block';
+          catchCountEl.style.display = (catchEnabled && catchInput.value) ? 'inline-block' : 'none';
           catchCountEl.textContent = String(catchHits);
           if (stopOnMatch && !paused) {
             paused = true;

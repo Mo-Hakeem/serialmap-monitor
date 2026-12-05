@@ -1,0 +1,95 @@
+{
+  "name": "serialmap-monitor",
+  "displayName": "SerialMap — Serial, Binary & Plotter Monitor",
+  "description": "Power serial port monitor for embedded development: Text/Hex/Mixed view, ANSI colors, SLIP/COBS/STX-ETX/Modbus-RTU framing, live telemetry plotter, DTR/RTS/CTS/DSR/DCD control, TX macros, and HexMap capture export.",
+  "version": "0.3.1",
+  "publisher": "MohamedHakeem",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mo-Hakeem/serialmap-monitor.git"
+  },
+  "keywords": [
+    "serial",
+    "uart",
+    "com",
+    "embedded",
+    "plotter",
+    "modbus",
+    "slip",
+    "cobs",
+    "telemetry"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "serialmap.openMonitor",
+        "title": "SerialMap: Open Serial Monitor",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "serialmap.openTab",
+        "title": "SerialMap: Open Monitor in Editor Tab",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "serialmap.disconnect",
+        "title": "SerialMap: Disconnect Active Port",
+        "icon": "$(debug-disconnect)"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "serialmap-panel",
+          "title": "SerialMap",
+          "icon": "$(plug)"
+        }
+      ]
+    },
+    "views": {
+      "serialmap-panel": [
+        {
+          "type": "webview",
+          "id": "serialmap.monitorView",
+          "name": "Serial Monitor"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SerialMap",
+      "properties": {
+        "serialmap.defaultBaudRate": {
+          "type": "number",
+          "default": 115200,
+          "description": "Default baud rate when opening a serial port"
+        },
+        "serialmap.maxBufferLines": {
+          "type": "number",
+          "default": 2000,
+          "description": "Maximum console entries retained in the monitor view"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test test/"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}

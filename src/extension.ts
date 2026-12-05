@@ -82,7 +82,7 @@ class MonitorSession {
           this.post({ type: 'ports', ports });
         }
       } catch { /* ignore */ }
-    }, 3000);
+    }, 10000);
   }
 
   getLabel(): string {
@@ -348,6 +348,10 @@ class MonitorSession {
       let buf: Uint8Array;
       if (msg.mode === 'hex') {
         buf = parseHexInput(String(msg.payload ?? ''));
+        if (!buf.length) {
+          vscode.window.showWarningMessage('SerialMap: No valid hex bytes in TX input (e.g. "01 03 0A FF")');
+          return;
+        }
       } else {
         const rawPayload = String(msg.payload ?? '');
         const textPayload = msg.unescape ? unescapeTextInput(rawPayload) : rawPayload;

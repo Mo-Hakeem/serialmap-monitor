@@ -369,7 +369,19 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
 
   el('copyBtn').addEventListener('click', () => { if (navigator.clipboard) navigator.clipboard.writeText(consoleEl.innerText || ''); });
   el('clearBtn').addEventListener('click', () => { entries = []; consoleEl.innerHTML = ''; lastTs = 0; catchHits = 0; vscode.postMessage({ type: 'clearCapture' }); });
-  el('saveLogBtn').addEventListener('click', () => vscode.postMessage({ type: 'saveLog', text: entries.map(e => e.plainText).join('\\n') }));
+  el('saveLogBtn').addEventListener('click', () => {
+    const prevLast = lastTs;
+    lastTs = 0;
+    const lines = entries.map((e) => {
+      const tsStr = formatTs(e.ts);
+      const prefix = tsStr ? '[' + tsStr + '] ' : '';
+      const dirTag = e.dir === 'tx' ? '[TX >] ' : '[RX <] ';
+      const txt = showCtrl ? (e.ctrlText ?? e.plainText) : e.plainText;
+      return prefix + dirTag + txt;
+    });
+    lastTs = prevLast;
+    vscode.postMessage({ type: 'saveLog', text: lines.join('\\n') });
+  });
   el('saveBinBtn').addEventListener('click', () => vscode.postMessage({ type: 'saveBin' }));
   el('openHexMapBtn').addEventListener('click', () => vscode.postMessage({ type: 'openHexMap' }));
 
@@ -466,7 +478,11 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     if (isHit && catchRe) {
       let last = 0, m;
       while ((m = catchRe.exec(bodyText))) {
-        if (m.index > last) body.appendChild(document.createTextNode(bodyText.slice(last, m.index)));
+        if (m.index > last) {
+          const seg = bodyText.slice(last, m.index);
+          if (showCtrl && mode === 'text') appendCtrlColored(body, seg);
+          else body.appendChild(document.createTextNode(seg));
+        }
         const mk = document.createElement('mark');
         mk.className = 'hit';
         mk.textContent = m[0] === '\\t' ? '\\\\t' : m[0];
@@ -474,7 +490,11 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         last = catchRe.lastIndex;
         if (!m[0]) break;
       }
-      if (last < bodyText.length) body.appendChild(document.createTextNode(bodyText.slice(last)));
+      if (last < bodyText.length) {
+        const tail = bodyText.slice(last);
+        if (showCtrl && mode === 'text') appendCtrlColored(body, tail);
+        else body.appendChild(document.createTextNode(tail));
+      }
     } else if (showCtrl && mode === 'text') {
       appendCtrlColored(body, bodyText);
     } else if (mode === 'text' && !showCtrl && e.runs && e.runs.length) {

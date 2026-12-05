@@ -2,7 +2,7 @@
   "name": "serialmap-monitor",
   "displayName": "SerialMap — Serial, Binary & Plotter Monitor",
   "description": "Power serial port monitor for embedded development: Text/Hex/Mixed view, ANSI colors, SLIP/COBS/STX-ETX/Modbus-RTU framing, live telemetry plotter, DTR/RTS/CTS/DSR/DCD control, TX macros, and HexMap capture export.",
-  "version": "0.4.6",
+  "version": "0.5.0",
   "publisher": "MohamedHakeem",
   "license": "MIT",
   "icon": "icon.png",

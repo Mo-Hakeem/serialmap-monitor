@@ -224,7 +224,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
         <div class="row-wrap" style="margin-top:10px">
           <label class="chk"><input id="showCtrlChk" type="checkbox"> Show Ctrl (&lt;TAB&gt;, &lt;CR&gt;, &lt;LF&gt;)</label>
           <label class="chk"><input id="catchChk" type="checkbox"> Filter &amp; Catch Bar</label>
-          <label class="chk"><input id="echoTxChk" type="checkbox" checked> Echo TX</label>
+          <label class="chk"><input id="echoTxChk" type="checkbox"> Echo TX</label>
           <label class="chk"><input id="clearOnConnChk" type="checkbox"> Clear on Connect</label>
           <label class="chk"><input id="autoReconnectChk" type="checkbox"> Auto-Reconnect</label>
           <label class="chk"><input id="showMacrosChk" type="checkbox"> Show Macros Bar</label>
@@ -264,7 +264,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
   const txInput = el('txInput'), txMode = el('txMode'), lineEnding = el('lineEnding'), macrosBar = el('macrosBar');
 
   let connected = false, paused = false, plotPaused = false, dtr = true, rts = true;
-  let autoReconnect = false, clearOnConnect = false, echoTx = true, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false, tsEnabled = true;
+  let autoReconnect = false, clearOnConnect = false, echoTx = false, showCtrl = false, catchEnabled = false, unescapeTx = true, stopOnMatch = false, showMacros = false, showPins = false, tsEnabled = true;
   let savedPort = '', catchHits = 0;
   let lastTs = 0, entries = [], txHistory = [], histIdx = -1, macros = [], repeatTimers = {};
   const series = new Map();
@@ -433,6 +433,12 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       tsEl.className = 'ts';
       tsEl.textContent = '[' + tsStr + ']';
       row.appendChild(tsEl);
+    }
+    if (e.dir === 'tx') {
+      const tb = document.createElement('span');
+      tb.className = 'badge ok';
+      tb.textContent = 'TX';
+      row.appendChild(tb);
     }
     if (e.crcOk !== undefined) {
       const b = document.createElement('span');
@@ -625,7 +631,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
       if (s.lineEnding) lineEnding.value = s.lineEnding;
       autoReconnect = !!s.autoReconnect; autoReconnectChk.checked = autoReconnect;
       clearOnConnect = !!s.clearOnConnect; clearOnConnChk.checked = clearOnConnect;
-      echoTx = s.echoTx !== false; echoTxChk.checked = echoTx;
+      echoTx = s.echoTx === true; echoTxChk.checked = echoTx;
       showCtrl = !!s.showCtrl; showCtrlChk.checked = showCtrl;
       catchEnabled = !!s.catchEnabled; catchChk.checked = catchEnabled;
       unescapeTx = s.unescapeTx !== false; unescapeTxBtn.classList.toggle('active', unescapeTx);

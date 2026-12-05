@@ -13,6 +13,9 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     --border: var(--vscode-panel-border, #3c3c3c);
     --input-bg: var(--vscode-input-background, #3c3c3c);
     --input-fg: var(--vscode-input-foreground, #cccccc);
+    --drop-bg: var(--vscode-dropdown-background, #3c3c3c);
+    --drop-fg: var(--vscode-dropdown-foreground, #cccccc);
+    --drop-border: var(--vscode-dropdown-border, #3c3c3c);
     --btn-bg: var(--vscode-button-background, #0e639c);
     --btn-fg: var(--vscode-button-foreground, #ffffff);
     --btn-sec: var(--vscode-button-secondaryBackground, #3a3d41);
@@ -22,12 +25,16 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     --err: #f14c4c;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 0; font-family: var(--vscode-font-family, sans-serif); font-size: 12px; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; position: relative; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
-  .sub-bar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  body { margin: 0; padding: 0; font-family: var(--vscode-font-family, "Segoe UI", system-ui, sans-serif); font-size: 13px; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; position: relative; }
+  .header { display: flex; flex-direction: column; gap: 5px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bar-lbl { font-size: 12px; opacity: 0.85; }
+  .sub-bar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px; background: var(--panel); border-bottom: 1px solid var(--border); }
   .sub-bar.visible { display: flex; }
-  select, input, button { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
-  button { background: var(--btn-sec); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+  select, input, button { font-family: inherit; font-size: 12px; border-radius: 2px; padding: 4px 8px; }
+  select { background: var(--drop-bg); color: var(--drop-fg); border: 1px solid var(--drop-border); }
+  input { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); }
+  button { background: var(--btn-sec); color: var(--fg); border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
   button.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: transparent; }
   button.danger { background: #8b2020; color: #fff; border-color: transparent; }
   button.active { outline: 1px solid var(--accent); background: #2d4f6c; color: #fff; }
@@ -81,36 +88,43 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
 </style>
 </head>
 <body>
-  <!-- Clean Primary Toolbar -->
-  <div class="bar">
-    <button id="connectBtn" class="primary" title="Start / Stop Monitoring">&#9654; Start</button>
-    <select id="portSelect" style="min-width:130px;max-width:190px" title="Serial Port"></select>
-    <button id="refreshPorts" title="Refresh Serial Ports">&#x21bb;</button>
-    <select id="baudSelect" title="Baud Rate">
-      <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
-      <option selected>${defaultBaud}</option><option>230400</option><option>460800</option><option>921600</option>
-      <option value="custom">Custom...</option>
-    </select>
-    <input id="customBaud" type="number" placeholder="Baud" style="width:72px;display:none" value="${defaultBaud}">
-    <select id="viewMode" title="View Mode">
-      <option value="text" selected>Text</option>
-      <option value="hex">Hex</option>
-      <option value="mixed">Mixed</option>
-    </select>
-    <div class="sep"></div>
-    <button id="pauseBtn" title="Pause / Resume Auto-Scroll">Pause</button>
-    <button id="clearBtn" title="Clear Console">Clear</button>
-    <button id="plotToggleBtn" title="Toggle Live Telemetry Plotter">Plotter</button>
-    <button id="tsBtn" class="active" title="Enable / Disable Timestamps (configure format in Settings)">TS</button>
-    <button id="logFileBtn" title="Stream live log to file (mirrored in panel)">Log File</button>
-    <span id="pinsInline" class="row-wrap" style="display:none;gap:4px">
-      <span id="ctsLed" class="led"><span class="dot"></span>CTS</span>
-      <span id="dsrLed" class="led"><span class="dot"></span>DSR</span>
-      <span id="dcdLed" class="led"><span class="dot"></span>DCD</span>
-    </span>
-    <div style="flex:1"></div>
-    <button id="newTabBtn" title="Open an additional monitor tab">+ Tab</button>
-    <button id="settingsBtn" title="Configure Serial, Framing, Catch, Signals & Export">&#9881; Settings</button>
+  <!-- Clean 2-Row Grouped Header -->
+  <div class="header">
+    <div class="bar">
+      <span class="bar-lbl">Port</span>
+      <select id="portSelect" style="min-width:220px;max-width:340px" title="Serial Port"></select>
+      <button id="refreshPorts" title="Refresh Serial Ports">&#x21bb;</button>
+      <span class="bar-lbl">Baud rate</span>
+      <select id="baudSelect" title="Baud Rate">
+        <option>9600</option><option>19200</option><option>38400</option><option>57600</option>
+        <option selected>${defaultBaud}</option><option>230400</option><option>460800</option><option>921600</option>
+        <option value="custom">Custom...</option>
+      </select>
+      <input id="customBaud" type="number" placeholder="Baud" style="width:76px;display:none" value="${defaultBaud}">
+      <span class="bar-lbl">View</span>
+      <select id="viewMode" title="View Mode">
+        <option value="text" selected>Text</option>
+        <option value="hex">Hex</option>
+        <option value="mixed">Mixed</option>
+      </select>
+    </div>
+    <div class="bar">
+      <button id="connectBtn" class="primary" title="Start / Stop Monitoring">&#9654; Start Monitoring</button>
+      <div class="sep"></div>
+      <button id="pauseBtn" title="Pause / Resume Auto-Scroll">Pause</button>
+      <button id="clearBtn" title="Clear Console">Clear</button>
+      <button id="plotToggleBtn" title="Toggle Live Telemetry Plotter">Plotter</button>
+      <button id="tsBtn" class="active" title="Enable / Disable Timestamps (configure format in Settings)">TS</button>
+      <button id="logFileBtn" title="Stream live log to file (mirrored in panel)">Log File</button>
+      <span id="pinsInline" class="row-wrap" style="display:none;gap:4px">
+        <span id="ctsLed" class="led"><span class="dot"></span>CTS</span>
+        <span id="dsrLed" class="led"><span class="dot"></span>DSR</span>
+        <span id="dcdLed" class="led"><span class="dot"></span>DCD</span>
+      </span>
+      <div style="flex:1"></div>
+      <button id="newTabBtn" title="Open an additional monitor tab">+ Tab</button>
+      <button id="settingsBtn" title="Configure Serial, Framing, Catch, Signals & Export">&#9881; Settings</button>
+    </div>
   </div>
 
   <!-- Optional Filter / Catch Strip (only visible when Filter or Catch is enabled) -->
@@ -275,7 +289,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     for (const p of ports) {
       const opt = document.createElement('option');
       opt.value = p.path;
-      opt.textContent = p.friendlyName && p.friendlyName !== p.path ? p.path + ' — ' + p.friendlyName : p.path;
+      opt.textContent = p.friendlyName && p.friendlyName !== p.path ? p.path + ' - ' + p.friendlyName : p.path;
       portSelect.appendChild(opt);
     }
     if (prev && [...portSelect.options].some(o => o.value === prev)) portSelect.value = prev;
@@ -626,7 +640,7 @@ export function getMonitorHtml(nonce: string, defaultBaud: number): string {
     }
     else if (m.type === 'state') {
       connected = m.connected;
-      connectBtn.innerHTML = connected ? '&#9632; Stop' : '&#9654; Start';
+      connectBtn.innerHTML = connected ? '&#9632; Stop Monitoring' : '&#9654; Start Monitoring';
       connectBtn.className = connected ? 'danger' : 'primary';
       sendBtn.disabled = !connected;
       if (!connected) {
